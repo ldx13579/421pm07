@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ route.route_name }} - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('bus_routes') }}">线路列表</a></li>
+                <li class="breadcrumb-item active">{{ route.route_name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">{{ route.route_name }}</h4>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th style="width: 120px;">起点站</th>
+                        <td>{{ route.start_station }}</td>
+                    </tr>
+                    <tr>
+                        <th>终点站</th>
+                        <td>{{ route.end_station }}</td>
+                    </tr>
+                    <tr>
+                        <th>首班车</th>
+                        <td>{{ route.first_bus or '未设置' }}</td>
+                    </tr>
+                    <tr>
+                        <th>末班车</th>
+                        <td>{{ route.last_bus or '未设置' }}</td>
+                    </tr>
+                    <tr>
+                        <th>票价</th>
+                        <td>{{ route.fare or '未设置' }} 元</td>
+                    </tr>
+                    <tr>
+                        <th>发车间隔</th>
+                        <td>{{ route.interval or '未设置' }} 分钟</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">途经站点</h5>
+            </div>
+            <div class="card-body">
+                {% if stops %}
+                    <div class="list-group">
+                        {% for stop in stops %}
+                            <div class="list-group-item d-flex align-items-center">
+                                <span class="badge bg-primary me-3">{{ loop.index }}</span>
+                                <div>
+                                    <h6 class="mb-0">{{ stop.stop_name }}</h6>
+                                    {% if stop.description %}
+                                        <small class="text-muted">{{ stop.description }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center py-3">暂无站点信息</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

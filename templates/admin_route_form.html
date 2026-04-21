@@ -1,0 +1,129 @@
+{% extends "admin_base.html" %}
+
+{% block title %}{{ '编辑线路' if route else '添加线路' }} - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">{{ '编辑线路' if route else '添加新线路' }}</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('admin_routes') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>返回列表
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" id="routeForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="route_name" class="form-label">线路名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="route_name" name="route_name" 
+                                   value="{{ route.route_name if route else '' }}" required
+                                   placeholder="例如：1路、101路、地铁1号线" maxlength="50">
+                            <div class="form-text text-muted">最多50个字符</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="fare" class="form-label">票价（元）</label>
+                            <input type="number" step="0.5" min="0" class="form-control" id="fare" name="fare"
+                                   value="{{ route.fare if route and route.fare else '' }}"
+                                   placeholder="例如：2.0">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="start_station" class="form-label">起点站 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="start_station" name="start_station"
+                                   value="{{ route.start_station if route else '' }}" required
+                                   placeholder="起点站名称" maxlength="100">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="end_station" class="form-label">终点站 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="end_station" name="end_station"
+                                   value="{{ route.end_station if route else '' }}" required
+                                   placeholder="终点站名称" maxlength="100">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="first_bus" class="form-label">首班车时间</label>
+                            <input type="time" class="form-control" id="first_bus" name="first_bus"
+                                   value="{{ route.first_bus if route else '' }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="last_bus" class="form-label">末班车时间</label>
+                            <input type="time" class="form-control" id="last_bus" name="last_bus"
+                                   value="{{ route.last_bus if route else '' }}">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="interval" class="form-label">发车间隔（分钟）</label>
+                        <input type="number" min="1" class="form-control" id="interval" name="interval"
+                               value="{{ route.interval if route and route.interval else '' }}"
+                               placeholder="例如：10">
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-save me-2"></i>{{ '保存修改' if route else '添加线路' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('routeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const route_name = document.getElementById('route_name');
+    const start_station = document.getElementById('start_station');
+    const end_station = document.getElementById('end_station');
+    const fare = document.getElementById('fare');
+    const interval = document.getElementById('interval');
+    
+    let isValid = true;
+    
+    const routeNameError = validateRouteName(route_name.value);
+    if (routeNameError) {
+        showError(route_name, routeNameError);
+        isValid = false;
+    }
+    
+    if (!start_station.value || start_station.value.trim() === '') {
+        showError(start_station, '起点站不能为空');
+        isValid = false;
+    }
+    
+    if (!end_station.value || end_station.value.trim() === '') {
+        showError(end_station, '终点站不能为空');
+        isValid = false;
+    }
+    
+    const fareError = validatePositiveNumber(fare.value, '票价', true);
+    if (fareError) {
+        showError(fare, fareError);
+        isValid = false;
+    }
+    
+    const intervalError = validateInteger(interval.value, '发车间隔', true);
+    if (intervalError) {
+        showError(interval, intervalError);
+        isValid = false;
+    }
+    
+    if (isValid) {
+        this.submit();
+    }
+});
+</script>
+{% endblock %}
