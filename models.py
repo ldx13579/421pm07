@@ -45,3 +45,10 @@ class SearchLog(db.Model):
     search_type = db.Column(db.String(20))
     query = db.Column(db.String(200))
     search_time = db.Column(db.DateTime, default=datetime.utcnow)
+
+class Admin(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False, default='admin')
+    password = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_login = db.Column(db.DateTime)

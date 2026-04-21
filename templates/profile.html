@@ -52,7 +52,20 @@
                                placeholder="请输入地址（可选）" maxlength="200">
                     </div>
                     <hr>
-                    <h6 class="text-muted mb-3">修改密码（留空则不修改）</h6>
+                    <h6 class="text-muted mb-3">修改密码（留空则不修改，修改时需要验证当前密码）</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="current_password" class="form-label">当前密码</label>
+                            <div class="input-group-password">
+                                <input type="password" class="form-control" id="current_password" name="current_password"
+                                       placeholder="修改密码时必须输入当前密码">
+                                <span class="password-toggle" data-target="current_password">
+                                    <i class="bi bi-eye"></i>
+                                </span>
+                            </div>
+                            <div class="form-text text-muted">修改密码时需要验证身份</div>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="new_password" class="form-label">新密码</label>
@@ -115,6 +128,7 @@ document.getElementById('profileForm').addEventListener('submit', function(e) {
     
     const email = document.getElementById('email');
     const phone = document.getElementById('phone');
+    const currentPassword = document.getElementById('current_password');
     const newPassword = document.getElementById('new_password');
     const confirmNewPassword = document.getElementById('confirm_new_password');
     
@@ -133,6 +147,11 @@ document.getElementById('profileForm').addEventListener('submit', function(e) {
     }
     
     if (newPassword.value) {
+        if (!currentPassword.value || currentPassword.value.trim() === '') {
+            showError(currentPassword, '修改密码时必须输入当前密码进行验证');
+            isValid = false;
+        }
+        
         const passwordError = validatePassword(newPassword.value);
         if (passwordError) {
             showError(newPassword, passwordError);
