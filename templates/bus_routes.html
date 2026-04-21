@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}公交线路列表 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="mb-0">公交线路列表</h2>
+        <p class="text-muted">查看所有公交线路信息</p>
+    </div>
+</div>
+
+{% if routes %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        {% for route in routes %}
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">{{ route.route_name }}</h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">
+                        <strong>起点站：</strong>{{ route.start_station }}<br>
+                        <strong>终点站：</strong>{{ route.end_station }}<br>
+                        <strong>首班车：</strong>{{ route.first_bus or '未设置' }}<br>
+                        <strong>末班车：</strong>{{ route.last_bus or '未设置' }}<br>
+                        <strong>票价：</strong>{{ route.fare or '未设置' }} 元<br>
+                        <strong>发车间隔：</strong>{{ route.interval or '未设置' }} 分钟
+                    </p>
+                </div>
+                <div class="card-footer bg-white">
+                    <a href="{{ url_for('route_detail', route_id=route.id) }}" 
+                       class="btn btn-primary w-100">查看详情</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <span style="font-size: 60px;">🚌</span>
+            <h5 class="mt-3">暂无公交线路信息</h5>
+            <p class="text-muted">请联系管理员添加线路信息</p>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
