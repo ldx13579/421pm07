@@ -10,25 +10,51 @@
                 <h4 class="mb-0">用户注册</h4>
             </div>
             <div class="card-body p-4">
-                <form method="POST">
+                <form method="POST" id="registerForm">
                     <div class="mb-3">
-                        <label for="username" class="form-label">用户名</label>
-                        <input type="text" class="form-control" id="username" name="username" required>
+                        <label for="username" class="form-label">用户名 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="username" name="username" 
+                               required minlength="3" maxlength="20"
+                               placeholder="3-20个字符，支持字母、数字、下划线、中文">
+                        <div class="form-text text-muted">
+                            <span id="usernameHint">请输入用户名</span>
+                        </div>
                     </div>
                     <div class="mb-3">
-                        <label for="email" class="form-label">邮箱</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
+                        <label for="email" class="form-label">邮箱 <span class="text-danger">*</span></label>
+                        <input type="email" class="form-control" id="email" name="email" 
+                               required placeholder="请输入有效的邮箱地址">
+                        <div class="form-text text-muted">用于找回密码和接收通知</div>
                     </div>
                     <div class="mb-3">
-                        <label for="password" class="form-label">密码</label>
-                        <input type="password" class="form-control" id="password" name="password" required>
+                        <label for="password" class="form-label">密码 <span class="text-danger">*</span></label>
+                        <div class="input-group-password">
+                            <input type="password" class="form-control" id="password" name="password" 
+                                   required minlength="6" maxlength="50"
+                                   placeholder="至少6个字符">
+                            <span class="password-toggle" data-target="password">
+                                <i class="bi bi-eye"></i>
+                            </span>
+                        </div>
+                        <div class="form-text text-muted">
+                            <div class="password-strength" id="passwordStrength"></div>
+                        </div>
                     </div>
                     <div class="mb-3">
-                        <label for="confirm_password" class="form-label">确认密码</label>
-                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                        <label for="confirm_password" class="form-label">确认密码 <span class="text-danger">*</span></label>
+                        <div class="input-group-password">
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" 
+                                   required placeholder="请再次输入密码">
+                            <span class="password-toggle" data-target="confirm_password">
+                                <i class="bi bi-eye"></i>
+                            </span>
+                        </div>
+                        <div class="form-text text-muted" id="confirmHint"></div>
                     </div>
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-success btn-lg">注册</button>
+                        <button type="submit" class="btn btn-success btn-lg">
+                            <i class="bi bi-person-plus me-2"></i>注册
+                        </button>
                     </div>
                 </form>
                 <hr>
@@ -40,4 +66,126 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const passwordInput = document.getElementById('password');
+const confirmInput = document.getElementById('confirm_password');
+const usernameInput = document.getElementById('username');
+const usernameHint = document.getElementById('usernameHint');
+const passwordStrength = document.getElementById('passwordStrength');
+const confirmHint = document.getElementById('confirmHint');
+
+usernameInput.addEventListener('input', function() {
+    const error = validateUsername(this.value);
+    if (error) {
+        usernameHint.textContent = error;
+        usernameHint.className = 'form-text text-danger';
+    } else if (this.value.length > 0) {
+        usernameHint.textContent = '✓ 用户名格式正确';
+        usernameHint.className = 'form-text text-success';
+    } else {
+        usernameHint.textContent = '请输入用户名';
+        usernameHint.className = 'form-text text-muted';
+    }
+});
+
+passwordInput.addEventListener('input', function() {
+    const strength = calculatePasswordStrength(this.value);
+    displayPasswordStrength(strength);
+    checkConfirmPassword();
+});
+
+confirmInput.addEventListener('input', checkConfirmPassword);
+
+function calculatePasswordStrength(password) {
+    if (!password) return { level: 0, text: '请输入密码' };
+    
+    let score = 0;
+    if (password.length >= 6) score += 1;
+    if (password.length >= 10) score += 1;
+    if (/[a-z]/.test(password)) score += 1;
+    if (/[A-Z]/.test(password)) score += 1;
+    if (/[0-9]/.test(password)) score += 1;
+    if (/[^a-zA-Z0-9]/.test(password)) score += 1;
+    
+    if (score <= 2) return { level: 1, text: '弱', color: 'danger' };
+    if (score <= 4) return { level: 2, text: '中等', color: 'warning' };
+    return { level: 3, text: '强', color: 'success' };
+}
+
+function displayPasswordStrength(strength) {
+    if (strength.level === 0) {
+        passwordStrength.innerHTML = '';
+    } else {
+        const bars = ['bg-secondary', 'bg-secondary', 'bg-secondary'];
+        const colors = ['bg-danger', 'bg-warning', 'bg-success'];
+        for (let i = 0; i < strength.level; i++) {
+            bars[i] = colors[strength.level - 1];
+        }
+        passwordStrength.innerHTML = `
+            <div class="d-flex gap-1 mb-1">
+                <div class="flex-fill ${bars[0]}" style="height: 4px;"></div>
+                <div class="flex-fill ${bars[1]}" style="height: 4px;"></div>
+                <div class="flex-fill ${bars[2]}" style="height: 4px;"></div>
+            </div>
+            <span class="text-${strength.color}">密码强度: ${strength.text}</span>
+        `;
+    }
+}
+
+function checkConfirmPassword() {
+    if (!confirmInput.value) {
+        confirmHint.textContent = '';
+        return;
+    }
+    
+    if (confirmInput.value === passwordInput.value) {
+        confirmHint.textContent = '✓ 两次密码一致';
+        confirmHint.className = 'form-text text-success';
+    } else {
+        confirmHint.textContent = '✗ 两次密码不一致';
+        confirmHint.className = 'form-text text-danger';
+    }
+}
+
+document.getElementById('registerForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const confirm_password = document.getElementById('confirm_password');
+    
+    let isValid = true;
+    
+    const usernameError = validateUsername(username.value);
+    if (usernameError) {
+        showError(username, usernameError);
+        isValid = false;
+    }
+    
+    const emailError = validateEmail(email.value);
+    if (emailError) {
+        showError(email, emailError);
+        isValid = false;
+    }
+    
+    const passwordError = validatePassword(password.value);
+    if (passwordError) {
+        showError(password, passwordError);
+        isValid = false;
+    }
+    
+    if (password.value !== confirm_password.value) {
+        showError(confirm_password, '两次输入的密码不一致');
+        isValid = false;
+    }
+    
+    if (isValid) {
+        this.submit();
+    }
+});
+</script>
 {% endblock %}

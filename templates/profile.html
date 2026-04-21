@@ -13,6 +13,12 @@
                 <h4 class="card-title">{{ current_user.username }}</h4>
                 <p class="text-muted">{{ current_user.email }}</p>
                 <p class="text-muted small">注册时间: {{ current_user.created_at.strftime('%Y-%m-%d') }}</p>
+                {% if current_user.phone %}
+                <p class="text-muted small">手机号: {{ current_user.phone }}</p>
+                {% endif %}
+                {% if current_user.address %}
+                <p class="text-muted small">地址: {{ current_user.address }}</p>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -22,36 +28,126 @@
                 <h5 class="mb-0">修改个人信息</h5>
             </div>
             <div class="card-body">
-                <form method="POST">
+                <form method="POST" id="profileForm">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="email" class="form-label">邮箱</label>
+                            <label for="email" class="form-label">邮箱 <span class="text-danger">*</span></label>
                             <input type="email" class="form-control" id="email" name="email" 
-                                   value="{{ current_user.email or '' }}">
+                                   value="{{ current_user.email or '' }}"
+                                   placeholder="请输入邮箱地址">
+                            <div class="form-text text-muted">用于接收通知</div>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="phone" class="form-label">手机号</label>
                             <input type="tel" class="form-control" id="phone" name="phone"
-                                   value="{{ current_user.phone or '' }}">
+                                   value="{{ current_user.phone or '' }}"
+                                   placeholder="请输入11位手机号">
+                            <div class="form-text text-muted">可选，用于找回密码</div>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label for="address" class="form-label">地址</label>
                         <input type="text" class="form-control" id="address" name="address"
-                               value="{{ current_user.address or '' }}">
+                               value="{{ current_user.address or '' }}"
+                               placeholder="请输入地址（可选）" maxlength="200">
                     </div>
                     <hr>
                     <h6 class="text-muted mb-3">修改密码（留空则不修改）</h6>
-                    <div class="mb-3">
-                        <label for="new_password" class="form-label">新密码</label>
-                        <input type="password" class="form-control" id="new_password" name="new_password">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="new_password" class="form-label">新密码</label>
+                            <div class="input-group-password">
+                                <input type="password" class="form-control" id="new_password" name="new_password"
+                                       placeholder="留空则不修改">
+                                <span class="password-toggle" data-target="new_password">
+                                    <i class="bi bi-eye"></i>
+                                </span>
+                            </div>
+                            <div class="form-text text-muted">至少6个字符</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="confirm_new_password" class="form-label">确认新密码</label>
+                            <div class="input-group-password">
+                                <input type="password" class="form-control" id="confirm_new_password" name="confirm_new_password"
+                                       placeholder="请再次输入新密码">
+                                <span class="password-toggle" data-target="confirm_new_password">
+                                    <i class="bi bi-eye"></i>
+                                </span>
+                            </div>
+                            <div class="form-text text-muted" id="confirmNewHint"></div>
+                        </div>
                     </div>
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-primary">保存修改</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save me-2"></i>保存修改
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const newPasswordInput = document.getElementById('new_password');
+const confirmNewPasswordInput = document.getElementById('confirm_new_password');
+const confirmNewHint = document.getElementById('confirmNewHint');
+
+confirmNewPasswordInput.addEventListener('input', function() {
+    if (!this.value) {
+        confirmNewHint.textContent = '';
+        return;
+    }
+    
+    if (this.value === newPasswordInput.value) {
+        confirmNewHint.textContent = '✓ 两次密码一致';
+        confirmNewHint.className = 'form-text text-success';
+    } else {
+        confirmNewHint.textContent = '✗ 两次密码不一致';
+        confirmNewHint.className = 'form-text text-danger';
+    }
+});
+
+document.getElementById('profileForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const email = document.getElementById('email');
+    const phone = document.getElementById('phone');
+    const newPassword = document.getElementById('new_password');
+    const confirmNewPassword = document.getElementById('confirm_new_password');
+    
+    let isValid = true;
+    
+    const emailError = validateEmail(email.value);
+    if (emailError) {
+        showError(email, emailError);
+        isValid = false;
+    }
+    
+    const phoneError = validatePhone(phone.value);
+    if (phoneError) {
+        showError(phone, phoneError);
+        isValid = false;
+    }
+    
+    if (newPassword.value) {
+        const passwordError = validatePassword(newPassword.value);
+        if (passwordError) {
+            showError(newPassword, passwordError);
+            isValid = false;
+        }
+        
+        if (newPassword.value !== confirmNewPassword.value) {
+            showError(confirmNewPassword, '两次输入的新密码不一致');
+            isValid = false;
+        }
+    }
+    
+    if (isValid) {
+        this.submit();
+    }
+});
+</script>
 {% endblock %}

@@ -1,17 +1,20 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 from flask_login import login_user, login_required, logout_user, current_user
+from flask_wtf.csrf import generate_csrf
 from datetime import datetime
 from config import Config
-from extensions import db, bcrypt, login_manager
+from extensions import db, bcrypt, login_manager, csrf
 from models import User, BusRoute, BusStop, RouteStop, SearchLog
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config['WTF_CSRF_ENABLED'] = True
     
     db.init_app(app)
     bcrypt.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
     login_manager.login_view = 'login'
     login_manager.login_message = '请先登录后再访问此页面'
     

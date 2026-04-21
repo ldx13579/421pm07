@@ -7,25 +7,54 @@
     <div class="col-md-6 col-lg-4">
         <div class="card">
             <div class="card-header bg-dark text-white text-center py-3">
-                <h4 class="mb-0">管理员登录</h4>
+                <h4 class="mb-0">
+                    <i class="bi bi-shield-lock me-2"></i>管理员登录
+                </h4>
             </div>
             <div class="card-body p-4">
-                <form method="POST">
+                <form method="POST" id="adminLoginForm">
                     <div class="mb-3">
-                        <label for="password" class="form-label">管理员密码</label>
-                        <input type="password" class="form-control" id="password" name="password" required>
-                        <div class="form-text">默认密码: admin123</div>
+                        <label for="password" class="form-label">管理员密码 <span class="text-danger">*</span></label>
+                        <div class="input-group-password">
+                            <input type="password" class="form-control" id="password" name="password" 
+                                   required placeholder="请输入管理员密码">
+                            <span class="password-toggle" data-target="password">
+                                <i class="bi bi-eye"></i>
+                            </span>
+                        </div>
+                        <div class="form-text text-muted">默认密码: admin123</div>
                     </div>
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-dark btn-lg">登录</button>
+                        <button type="submit" class="btn btn-dark btn-lg">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>登录
+                        </button>
                     </div>
                 </form>
                 <hr>
                 <div class="text-center">
-                    <a href="{{ url_for('login') }}" class="text-muted">用户登录入口</a>
+                    <a href="{{ url_for('login') }}" class="text-muted">
+                        <i class="bi bi-arrow-left me-1"></i>返回用户登录
+                    </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const password = document.getElementById('password');
+    
+    if (!password.value || password.value.trim() === '') {
+        showError(password, '请输入管理员密码');
+        return;
+    }
+    
+    this.submit();
+});
+</script>
 {% endblock %}
