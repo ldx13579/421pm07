@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}路线查询 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="mb-0">路线查询</h2>
+        <p class="text-muted">查询公交线路、站点或换乘方案</p>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <ul class="nav nav-tabs mb-3" id="searchTabs">
+            <li class="nav-item">
+                <a class="nav-link {% if not search_type or search_type == 'route' %}active{% endif %}" 
+                   href="#" onclick="setSearchType('route')">按线路查询</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if search_type == 'stop' %}active{% endif %}" 
+                   href="#" onclick="setSearchType('stop')">按站点查询</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if search_type == 'transfer' %}active{% endif %}" 
+                   href="#" onclick="setSearchType('transfer')">换乘查询</a>
+            </li>
+        </ul>
+        
+        <form method="POST" id="searchForm">
+            <input type="hidden" id="search_type" name="search_type" value="{{ search_type or 'route' }}">
+            
+            <div id="routeSearch" class="{% if search_type and search_type != 'route' %}d-none{% endif %}">
+                <div class="row">
+                    <div class="col-md-8">
+                        <input type="text" class="form-control" name="query" 
+                               placeholder="输入线路名称、起点或终点" 
+                               value="{{ query if search_type == 'route' else '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary w-100">查询</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="stopSearch" class="{% if not search_type or search_type != 'stop' %}d-none{% endif %}">
+                <div class="row">
+                    <div class="col-md-8">
+                        <input type="text" class="form-control" name="query" 
+                               placeholder="输入站点名称"
+                               value="{{ query if search_type == 'stop' else '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary w-100">查询经过该站点的线路</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="transferSearch" class="{% if not search_type or search_type != 'transfer' %}d-none{% endif %}">
+                <div class="row">
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" name="start_stop" 
+                               placeholder="起点站">
+                    </div>
+                    <div class="col-md-1 text-center py-2">
+                        <span class="text-muted">→</span>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" name="end_stop" 
+                               placeholder="终点站">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100">查询换乘方案</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if results is not none %}
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">查询结果</h5>
+        </div>
+        <div class="card-body">
+            {% if results %}
+                <div class="row row-cols-1 row-cols-md-2 g-4">
+                    {% for route in results %}
+                    <div class="col">
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">{{ route.route_name }}</h6>
+                            </div>
+                            <div class="card-body">
+                                <p class="mb-1">
+                                    <strong>运行区间：</strong>{{ route.start_station }} → {{ route.end_station }}
+                                </p>
+                                <p class="mb-1">
+                                    <strong>运营时间：</strong>{{ route.first_bus or '未设置' }} - {{ route.last_bus or '未设置' }}
+                                </p>
+                                <p class="mb-0">
+                                    <strong>票价：</strong>{{ route.fare or '未设置' }} 元
+                                </p>
+                            </div>
+                            <div class="card-footer bg-white">
+                                <a href="{{ url_for('route_detail', route_id=route.id) }}" 
+                                   class="btn btn-sm btn-primary">查看详情</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <span style="font-size: 60px;">🔍</span>
+                    <h5 class="mt-3">未找到相关线路</h5>
+                    <p class="text-muted">请尝试其他关键词</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function setSearchType(type) {
+    document.getElementById('search_type').value = type;
+    
+    document.getElementById('routeSearch').classList.add('d-none');
+    document.getElementById('stopSearch').classList.add('d-none');
+    document.getElementById('transferSearch').classList.add('d-none');
+    
+    document.getElementById(type + 'Search').classList.remove('d-none');
+    
+    document.querySelectorAll('#searchTabs .nav-link').forEach(link => {
+        link.classList.remove('active');
+    });
+    event.target.classList.add('active');
+}
+</script>
+{% endblock %}
