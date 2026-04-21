@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}管理员登录 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-4">
+        <div class="card">
+            <div class="card-header bg-dark text-white text-center py-3">
+                <h4 class="mb-0">管理员登录</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="password" class="form-label">管理员密码</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                        <div class="form-text">默认密码: admin123</div>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-dark btn-lg">登录</button>
+                    </div>
+                </form>
+                <hr>
+                <div class="text-center">
+                    <a href="{{ url_for('login') }}" class="text-muted">用户登录入口</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
