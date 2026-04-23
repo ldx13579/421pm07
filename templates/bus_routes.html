@@ -15,8 +15,15 @@
         {% for route in routes %}
         <div class="col">
             <div class="card h-100">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">{{ route.route_name }}</h5>
+                    {% if current_user.is_authenticated %}
+                    <button class="btn btn-sm {% if route.id in favorite_route_ids %}btn-danger{% else %}btn-outline-light{% endif %} favorite-btn" 
+                            onclick="toggleRouteFavorite({{ route.id }}, this)"
+                            title="{% if route.id in favorite_route_ids %}取消收藏{% else %}收藏线路{% endif %}">
+                        <i class="bi bi-heart{% if route.id in favorite_route_ids %}-fill{% endif %}"></i>
+                    </button>
+                    {% endif %}
                 </div>
                 <div class="card-body">
                     <p class="card-text">
@@ -29,8 +36,12 @@
                     </p>
                 </div>
                 <div class="card-footer bg-white">
-                    <a href="{{ url_for('route_detail', route_id=route.id) }}" 
-                       class="btn btn-primary w-100">查看详情</a>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('route_detail', route_id=route.id) }}" 
+                           class="btn btn-primary flex-grow-1">查看详情</a>
+                        <a href="{{ url_for('real_time') }}?route={{ route.id }}" 
+                           class="btn btn-outline-info">实时</a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -44,5 +55,42 @@
             <p class="text-muted">请联系管理员添加线路信息</p>
         </div>
     </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if current_user.is_authenticated %}
+<script>
+async function toggleRouteFavorite(routeId, button) {
+    try {
+        const response = await fetch(`/api/favorites/route/${routeId}`, {
+            method: 'POST'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.action === 'added') {
+                button.classList.remove('btn-outline-light');
+                button.classList.add('btn-danger');
+                button.querySelector('i').classList.remove('bi-heart');
+                button.querySelector('i').classList.add('bi-heart-fill');
+                button.title = '取消收藏';
+            } else {
+                button.classList.remove('btn-danger');
+                button.classList.add('btn-outline-light');
+                button.querySelector('i').classList.remove('bi-heart-fill');
+                button.querySelector('i').classList.add('bi-heart');
+                button.title = '收藏线路';
+            }
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || '操作失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error toggling favorite:', error);
+        showToast('操作失败', 'danger');
+    }
+}
+</script>
 {% endif %}
 {% endblock %}

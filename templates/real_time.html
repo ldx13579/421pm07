@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}实时到站查询 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="mb-0">实时到站查询</h2>
+        <p class="text-muted">查看公交车实时位置和预计到站时间</p>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary" onclick="refreshAllRoutes()">
+            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="bi bi-list-ul me-2"></i>选择线路</h6>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush" id="routeList">
+                    {% for route in routes %}
+                    <a href="#" class="list-group-item list-group-item-action route-item" 
+                       data-route-id="{{ route.id }}" data-route-name="{{ route.route_name }}"
+                       onclick="selectRoute({{ route.id }}, '{{ route.route_name }}')">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ route.route_name }}</strong><br>
+                                <small class="text-muted">{{ route.start_station }} → {{ route.end_station }}</small>
+                            </div>
+                            <i class="bi bi-chevron-right text-muted"></i>
+                        </div>
+                    </a>
+                    {% else %}
+                    <p class="text-muted text-center py-3">暂无线路信息</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8 mb-4">
+        <div class="card" id="routeDetailCard" style="display: none;">
+            <div class="card-header bg-success text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0" id="selectedRouteName">线路详情</h6>
+                        <small id="routeInfo" class="text-white-50"></small>
+                    </div>
+                    <span class="badge bg-light text-success" id="lastUpdateTime">更新中...</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="bi bi-bus-front text-primary" style="font-size: 2rem;"></i>
+                                <h6 class="mt-2 mb-1">当前位置</h6>
+                                <span id="currentStopName" class="text-primary fw-bold">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="bi bi-clock text-success" style="font-size: 2rem;"></i>
+                                <h6 class="mt-2 mb-1">运行状态</h6>
+                                <span id="busStatus" class="text-success fw-bold">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <h6 class="mb-3"><i class="bi bi-map me-2"></i>站点列表与预计到站时间</h6>
+                <div class="list-group" id="stopsList">
+                </div>
+            </div>
+        </div>
+        
+        <div class="card" id="welcomeCard">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-bus-front text-primary" style="font-size: 5rem;"></i>
+                <h5 class="mt-3">请选择一条线路</h5>
+                <p class="text-muted">从左侧选择公交线路查看实时到站信息</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentRouteId = null;
+let refreshInterval = null;
+
+function selectRoute(routeId, routeName) {
+    currentRouteId = routeId;
+    
+    document.querySelectorAll('.route-item').forEach(item => {
+        item.classList.remove('active');
+        if (parseInt(item.dataset.routeId) === routeId) {
+            item.classList.add('active');
+            item.classList.add('list-group-item-primary');
+        } else {
+            item.classList.remove('list-group-item-primary');
+        }
+    });
+    
+    document.getElementById('welcomeCard').style.display = 'none';
+    document.getElementById('routeDetailCard').style.display = 'block';
+    document.getElementById('selectedRouteName').textContent = routeName + ' 实时信息';
+    
+    if (refreshInterval) {
+        clearInterval(refreshInterval);
+    }
+    
+    loadRouteRealTime(routeId);
+    refreshInterval = setInterval(() => loadRouteRealTime(routeId), 30000);
+}
+
+async function loadRouteRealTime(routeId) {
+    try {
+        const response = await fetch(`/api/real-time/${routeId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            displayRouteInfo(data.data);
+        } else {
+            showToast(data.message || '加载失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error loading real time data:', error);
+        showToast('加载实时信息失败', 'danger');
+    }
+}
+
+function displayRouteInfo(info) {
+    document.getElementById('routeInfo').textContent = `${info.current_stop?.stop_name || '-'} → ${info.next_stop?.stop_name || '终点站'}`;
+    document.getElementById('lastUpdateTime').textContent = info.last_update;
+    
+    if (info.current_stop) {
+        document.getElementById('currentStopName').textContent = info.current_stop.stop_name;
+    }
+    
+    const statusMap = {
+        'running': '运行中',
+        'terminated': '已到站',
+        'delayed': '延误'
+    };
+    const statusClass = {
+        'running': 'text-success',
+        'terminated': 'text-secondary',
+        'delayed': 'text-warning'
+    };
+    document.getElementById('busStatus').textContent = statusMap[info.status] || info.status;
+    document.getElementById('busStatus').className = `fw-bold ${statusClass[info.status] || 'text-secondary'}`;
+    
+    const stopsList = document.getElementById('stopsList');
+    stopsList.innerHTML = '';
+    
+    info.stops.forEach((stop, index) => {
+        const isPassed = stop.status === 'passed';
+        const isCurrent = stop.status === 'current';
+        const isUpcoming = stop.status === 'upcoming';
+        
+        let statusClass = '';
+        let statusBadge = '';
+        let etaText = '';
+        
+        if (isPassed) {
+            statusClass = 'opacity-50';
+            statusBadge = '<span class="badge bg-secondary">已过</span>';
+        } else if (isCurrent) {
+            statusClass = 'list-group-item-primary';
+            statusBadge = '<span class="badge bg-success">当前</span>';
+        } else if (isUpcoming) {
+            if (stop.eta_minutes > 0) {
+                etaText = `<span class="text-primary">预计 ${stop.eta_minutes} 分钟</span>`;
+            } else {
+                etaText = '<span class="text-success">即将到站</span>';
+            }
+        }
+        
+        const itemHtml = `
+            <div class="list-group-item d-flex justify-content-between align-items-center ${statusClass}">
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        ${isCurrent ? '<i class="bi bi-bus-front text-success" style="font-size: 1.5rem;"></i>' : 
+                          isPassed ? '<i class="bi bi-circle-fill text-secondary" style="font-size: 0.8rem;"></i>' :
+                          '<i class="bi bi-circle text-secondary" style="font-size: 0.8rem;"></i>'}
+                    </div>
+                    <div>
+                        <h6 class="mb-0">${stop.stop_name}</h6>
+                        <small class="text-muted">第 ${stop.index + 1} 站</small>
+                    </div>
+                </div>
+                <div class="text-end">
+                    ${statusBadge}
+                    ${etaText ? `<div class="mt-1">${etaText}</div>` : ''}
+                </div>
+            </div>
+        `;
+        stopsList.innerHTML += itemHtml;
+    });
+}
+
+function refreshAllRoutes() {
+    if (currentRouteId) {
+        loadRouteRealTime(currentRouteId);
+        showToast('已刷新', 'success');
+    }
+}
+
+function showToast(message, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-white bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    container.appendChild(toast);
+    const bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 3000 });
+    bsToast.show();
+    toast.addEventListener('hidden.bs.toast', () => toast.remove());
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.route-item').forEach(item => {
+        item.addEventListener('click', function(e) {
+            e.preventDefault();
+            const routeId = parseInt(this.dataset.routeId);
+            const routeName = this.dataset.routeName;
+            selectRoute(routeId, routeName);
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,12 +1,14 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, session
+from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from flask_login import login_user, login_required, logout_user, current_user
 from flask_wtf.csrf import generate_csrf
 from datetime import datetime
 from config import Config
 from extensions import db, bcrypt, login_manager, csrf
-from models import User, BusRoute, BusStop, RouteStop, SearchLog, Admin
+from models import User, BusRoute, BusStop, RouteStop, SearchLog, Admin, UserRouteFavorite, UserStopFavorite, RealTimeBus
+from utils import TransferPlanner, RealTimeSimulator, calculate_distance
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError, OperationalError
 import logging
+import json
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -655,6 +657,348 @@ def create_app():
         
         return redirect(url_for('admin_route_stops', route_id=route_id))
     
+    @app.route('/real-time')
+    def real_time():
+        try:
+            routes = BusRoute.query.all()
+            return render_template('real_time.html', routes=routes)
+        except SQLAlchemyError as e:
+            logger.error(f"加载实时页面失败: {str(e)}")
+            flash('加载失败，请稍后重试', 'danger')
+            return render_template('real_time.html', routes=[])
+    
+    @app.route('/api/real-time/<int:route_id>')
+    def api_real_time_route(route_id):
+        try:
+            simulator = RealTimeSimulator(db)
+            info = simulator.simulate_bus_movement(route_id)
+            
+            if info:
+                return jsonify({
+                    'success': True,
+                    'data': info
+                })
+            return jsonify({
+                'success': False,
+                'message': '线路不存在'
+            })
+        except Exception as e:
+            logger.error(f"获取实时信息失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '获取实时信息失败'
+            })
+    
+    @app.route('/api/real-time/all')
+    def api_real_time_all():
+        try:
+            simulator = RealTimeSimulator(db)
+            info_list = simulator.get_all_routes_real_time()
+            return jsonify({
+                'success': True,
+                'data': info_list
+            })
+        except Exception as e:
+            logger.error(f"获取所有实时信息失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '获取实时信息失败'
+            })
+    
+    @app.route('/transfer', methods=['GET', 'POST'])
+    def transfer():
+        results = []
+        start_stop = None
+        end_stop = None
+        
+        if request.method == 'POST':
+            start_stop = request.form.get('start_stop', '').strip()
+            end_stop = request.form.get('end_stop', '').strip()
+            
+            if start_stop and end_stop:
+                try:
+                    planner = TransferPlanner(db)
+                    results = planner.find_transfer_routes(start_stop, end_stop, max_transfers=2)
+                    
+                    if current_user.is_authenticated:
+                        log = SearchLog(
+                            user_id=current_user.id,
+                            search_type='transfer',
+                            query=f'{start_stop} -> {end_stop}',
+                            search_time=datetime.now()
+                        )
+                        safe_db_add(log)
+                        safe_db_commit()
+                except Exception as e:
+                    logger.error(f"换乘查询失败: {str(e)}")
+                    flash('换乘查询失败，请稍后重试', 'danger')
+        
+        try:
+            all_stops = BusStop.query.all()
+        except SQLAlchemyError as e:
+            logger.error(f"获取站点列表失败: {str(e)}")
+            all_stops = []
+        
+        return render_template('transfer.html', 
+                             results=results, 
+                             start_stop=start_stop, 
+                             end_stop=end_stop,
+                             all_stops=all_stops)
+    
+    @app.route('/favorites')
+    @login_required
+    def favorites():
+        try:
+            favorite_routes = db.session.query(BusRoute, UserRouteFavorite).join(
+                UserRouteFavorite, BusRoute.id == UserRouteFavorite.route_id
+            ).filter(UserRouteFavorite.user_id == current_user.id).all()
+            
+            favorite_stops = db.session.query(BusStop, UserStopFavorite).join(
+                UserStopFavorite, BusStop.id == UserStopFavorite.stop_id
+            ).filter(UserStopFavorite.user_id == current_user.id).all()
+            
+            return render_template('favorites.html', 
+                                 favorite_routes=favorite_routes,
+                                 favorite_stops=favorite_stops)
+        except SQLAlchemyError as e:
+            logger.error(f"加载收藏失败: {str(e)}")
+            flash('加载收藏失败，请稍后重试', 'danger')
+            return render_template('favorites.html', favorite_routes=[], favorite_stops=[])
+    
+    @app.route('/api/favorites/route/<int:route_id>', methods=['POST'])
+    @login_required
+    def api_toggle_route_favorite(route_id):
+        try:
+            favorite = UserRouteFavorite.query.filter_by(
+                user_id=current_user.id,
+                route_id=route_id
+            ).first()
+            
+            if favorite:
+                db.session.delete(favorite)
+                db.session.commit()
+                return jsonify({
+                    'success': True,
+                    'action': 'removed',
+                    'message': '已取消收藏'
+                })
+            else:
+                favorite = UserRouteFavorite(
+                    user_id=current_user.id,
+                    route_id=route_id
+                )
+                db.session.add(favorite)
+                db.session.commit()
+                return jsonify({
+                    'success': True,
+                    'action': 'added',
+                    'message': '已添加收藏'
+                })
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'message': '操作失败'
+            })
+        except Exception as e:
+            logger.error(f"收藏操作失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '操作失败'
+            })
+    
+    @app.route('/api/favorites/stop/<int:stop_id>', methods=['POST'])
+    @login_required
+    def api_toggle_stop_favorite(stop_id):
+        try:
+            favorite = UserStopFavorite.query.filter_by(
+                user_id=current_user.id,
+                stop_id=stop_id
+            ).first()
+            
+            if favorite:
+                db.session.delete(favorite)
+                db.session.commit()
+                return jsonify({
+                    'success': True,
+                    'action': 'removed',
+                    'message': '已取消收藏'
+                })
+            else:
+                favorite = UserStopFavorite(
+                    user_id=current_user.id,
+                    stop_id=stop_id
+                )
+                db.session.add(favorite)
+                db.session.commit()
+                return jsonify({
+                    'success': True,
+                    'action': 'added',
+                    'message': '已添加收藏'
+                })
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'message': '操作失败'
+            })
+        except Exception as e:
+            logger.error(f"收藏操作失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '操作失败'
+            })
+    
+    @app.route('/map')
+    def map_view():
+        try:
+            routes = BusRoute.query.all()
+            stops = BusStop.query.all()
+            
+            routes_data = []
+            for route in routes:
+                route_stops = RouteStop.query.filter_by(route_id=route.id).order_by(RouteStop.order).all()
+                stops_list = []
+                for rs in route_stops:
+                    stop = BusStop.query.get(rs.stop_id)
+                    if stop:
+                        stops_list.append({
+                            'id': stop.id,
+                            'name': stop.stop_name,
+                            'lat': stop.latitude,
+                            'lng': stop.longitude,
+                            'order': rs.order
+                        })
+                routes_data.append({
+                    'id': route.id,
+                    'name': route.route_name,
+                    'start': route.start_station,
+                    'end': route.end_station,
+                    'stops': stops_list
+                })
+            
+            stops_data = []
+            for stop in stops:
+                stop_routes = RouteStop.query.filter_by(stop_id=stop.id).all()
+                route_names = []
+                for sr in stop_routes:
+                    route = BusRoute.query.get(sr.route_id)
+                    if route:
+                        route_names.append(route.route_name)
+                
+                stops_data.append({
+                    'id': stop.id,
+                    'name': stop.stop_name,
+                    'lat': stop.latitude,
+                    'lng': stop.longitude,
+                    'location': stop.location,
+                    'routes': route_names
+                })
+            
+            return render_template('map.html', 
+                                 routes_data=json.dumps(routes_data),
+                                 stops_data=json.dumps(stops_data))
+        except SQLAlchemyError as e:
+            logger.error(f"加载地图页面失败: {str(e)}")
+            flash('加载地图失败，请稍后重试', 'danger')
+            return render_template('map.html', routes_data='[]', stops_data='[]')
+    
+    @app.route('/api/routes/nearby')
+    def api_nearby_routes():
+        try:
+            lat = request.args.get('lat', type=float)
+            lng = request.args.get('lng', type=float)
+            radius = request.args.get('radius', type=float, default=2.0)
+            
+            if lat is None or lng is None:
+                return jsonify({
+                    'success': False,
+                    'message': '缺少坐标参数'
+                })
+            
+            planner = TransferPlanner(db)
+            nearby_stops = planner.find_nearest_stops(lat, lng, count=10)
+            
+            nearby_routes = []
+            for stop_info in nearby_stops:
+                if stop_info['distance'] <= radius:
+                    stop = stop_info['stop']
+                    stop_routes = RouteStop.query.filter_by(stop_id=stop.id).all()
+                    for sr in stop_routes:
+                        route = BusRoute.query.get(sr.route_id)
+                        if route and route.id not in [r['id'] for r in nearby_routes]:
+                            nearby_routes.append({
+                                'id': route.id,
+                                'name': route.route_name,
+                                'start': route.start_station,
+                                'end': route.end_station,
+                                'nearest_stop': stop.stop_name,
+                                'distance': stop_info['distance']
+                            })
+            
+            nearby_routes.sort(key=lambda x: x['distance'])
+            
+            return jsonify({
+                'success': True,
+                'data': nearby_routes
+            })
+        except Exception as e:
+            logger.error(f"获取附近线路失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '获取附近线路失败'
+            })
+    
+    @app.route('/api/stops/<int:stop_id>/routes')
+    def api_stop_routes(stop_id):
+        try:
+            stop = BusStop.query.get_or_404(stop_id)
+            route_stops = RouteStop.query.filter_by(stop_id=stop_id).all()
+            
+            routes = []
+            for rs in route_stops:
+                route = BusRoute.query.get(rs.route_id)
+                if route:
+                    routes.append({
+                        'id': route.id,
+                        'name': route.route_name,
+                        'start': route.start_station,
+                        'end': route.end_station,
+                        'first_bus': route.first_bus,
+                        'last_bus': route.last_bus,
+                        'fare': route.fare
+                    })
+            
+            return jsonify({
+                'success': True,
+                'stop_name': stop.stop_name,
+                'routes': routes
+            })
+        except SQLAlchemyError as e:
+            logger.error(f"获取站点线路失败: {str(e)}")
+            return jsonify({
+                'success': False,
+                'message': '获取站点线路失败'
+            })
+    
+    @app.context_processor
+    def inject_favorites():
+        if current_user.is_authenticated:
+            try:
+                favorite_route_ids = [fr.route_id for fr in UserRouteFavorite.query.filter_by(user_id=current_user.id).all()]
+                favorite_stop_ids = [fs.stop_id for fs in UserStopFavorite.query.filter_by(user_id=current_user.id).all()]
+            except:
+                favorite_route_ids = []
+                favorite_stop_ids = []
+        else:
+            favorite_route_ids = []
+            favorite_stop_ids = []
+        
+        return {
+            'favorite_route_ids': favorite_route_ids,
+            'favorite_stop_ids': favorite_stop_ids
+        }
+    
     return app
 
 def init_db(app):
@@ -675,14 +1019,14 @@ def init_db(app):
         
         if BusStop.query.count() == 0:
             sample_stops = [
-                BusStop(stop_name='火车站', location='市中心', description='主要交通枢纽'),
-                BusStop(stop_name='市政府', location='行政中心', description='市政府办公楼'),
-                BusStop(stop_name='人民广场', location='商业中心', description='大型商业广场'),
-                BusStop(stop_name='大学城', location='教育园区', description='多所高校聚集区'),
-                BusStop(stop_name='科技园', location='开发区', description='高新技术产业区'),
-                BusStop(stop_name='医院', location='医疗区', description='三甲医院'),
-                BusStop(stop_name='公园', location='休闲区', description='城市公园'),
-                BusStop(stop_name='汽车站', location='交通区', description='长途汽车站'),
+                BusStop(stop_name='火车站', location='市中心', description='主要交通枢纽', latitude=39.9042, longitude=116.4074),
+                BusStop(stop_name='市政府', location='行政中心', description='市政府办公楼', latitude=39.9100, longitude=116.4150),
+                BusStop(stop_name='人民广场', location='商业中心', description='大型商业广场', latitude=39.9150, longitude=116.4200),
+                BusStop(stop_name='大学城', location='教育园区', description='多所高校聚集区', latitude=39.9300, longitude=116.4400),
+                BusStop(stop_name='科技园', location='开发区', description='高新技术产业区', latitude=39.9250, longitude=116.4350),
+                BusStop(stop_name='医院', location='医疗区', description='三甲医院', latitude=39.9200, longitude=116.4280),
+                BusStop(stop_name='公园', location='休闲区', description='城市公园', latitude=39.9080, longitude=116.4100),
+                BusStop(stop_name='汽车站', location='交通区', description='长途汽车站', latitude=39.9000, longitude=116.4000),
             ]
             db.session.add_all(sample_stops)
             
@@ -694,7 +1038,10 @@ def init_db(app):
                     first_bus='06:00',
                     last_bus='22:00',
                     fare=2.0,
-                    interval=10
+                    interval=10,
+                    avg_speed=25.0,
+                    total_distance=15.5,
+                    route_type='bus'
                 ),
                 BusRoute(
                     route_name='2路',
@@ -703,7 +1050,10 @@ def init_db(app):
                     first_bus='06:30',
                     last_bus='21:30',
                     fare=2.0,
-                    interval=15
+                    interval=15,
+                    avg_speed=22.0,
+                    total_distance=12.0,
+                    route_type='bus'
                 ),
                 BusRoute(
                     route_name='3路',
@@ -712,7 +1062,10 @@ def init_db(app):
                     first_bus='05:30',
                     last_bus='23:00',
                     fare=1.5,
-                    interval=8
+                    interval=8,
+                    avg_speed=28.0,
+                    total_distance=8.5,
+                    route_type='bus'
                 ),
             ]
             db.session.add_all(sample_routes)
@@ -725,23 +1078,23 @@ def init_db(app):
             stops = {s.stop_name: s for s in BusStop.query.all()}
             
             route1_stops = [
-                RouteStop(route_id=route1.id, stop_id=stops['火车站'].id, order=1),
-                RouteStop(route_id=route1.id, stop_id=stops['市政府'].id, order=2),
-                RouteStop(route_id=route1.id, stop_id=stops['人民广场'].id, order=3),
-                RouteStop(route_id=route1.id, stop_id=stops['医院'].id, order=4),
-                RouteStop(route_id=route1.id, stop_id=stops['大学城'].id, order=5),
+                RouteStop(route_id=route1.id, stop_id=stops['火车站'].id, order=1, distance_from_start=0.0, estimated_time=0),
+                RouteStop(route_id=route1.id, stop_id=stops['市政府'].id, order=2, distance_from_start=2.0, estimated_time=5),
+                RouteStop(route_id=route1.id, stop_id=stops['人民广场'].id, order=3, distance_from_start=4.5, estimated_time=11),
+                RouteStop(route_id=route1.id, stop_id=stops['医院'].id, order=4, distance_from_start=8.0, estimated_time=19),
+                RouteStop(route_id=route1.id, stop_id=stops['大学城'].id, order=5, distance_from_start=15.5, estimated_time=37),
             ]
             
             route2_stops = [
-                RouteStop(route_id=route2.id, stop_id=stops['汽车站'].id, order=1),
-                RouteStop(route_id=route2.id, stop_id=stops['人民广场'].id, order=2),
-                RouteStop(route_id=route2.id, stop_id=stops['科技园'].id, order=3),
+                RouteStop(route_id=route2.id, stop_id=stops['汽车站'].id, order=1, distance_from_start=0.0, estimated_time=0),
+                RouteStop(route_id=route2.id, stop_id=stops['人民广场'].id, order=2, distance_from_start=5.0, estimated_time=14),
+                RouteStop(route_id=route2.id, stop_id=stops['科技园'].id, order=3, distance_from_start=12.0, estimated_time=33),
             ]
             
             route3_stops = [
-                RouteStop(route_id=route3.id, stop_id=stops['火车站'].id, order=1),
-                RouteStop(route_id=route3.id, stop_id=stops['公园'].id, order=2),
-                RouteStop(route_id=route3.id, stop_id=stops['医院'].id, order=3),
+                RouteStop(route_id=route3.id, stop_id=stops['火车站'].id, order=1, distance_from_start=0.0, estimated_time=0),
+                RouteStop(route_id=route3.id, stop_id=stops['公园'].id, order=2, distance_from_start=3.5, estimated_time=7),
+                RouteStop(route_id=route3.id, stop_id=stops['医院'].id, order=3, distance_from_start=8.5, estimated_time=18),
             ]
             
             db.session.add_all(route1_stops)

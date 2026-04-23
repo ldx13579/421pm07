@@ -100,8 +100,22 @@
                         <a class="nav-link" href="{{ url_for('bus_routes') }}">线路列表</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('real_time') }}">实时到站</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('transfer') }}">换乘规划</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('search') }}">路线查询</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('map_view') }}">地图导航</a>
+                    </li>
+                    {% if current_user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('favorites') }}">我的收藏</a>
+                    </li>
+                    {% endif %}
                 </ul>
                 <ul class="navbar-nav">
                     {% if current_user.is_authenticated %}
@@ -111,6 +125,7 @@
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><a class="dropdown-item" href="{{ url_for('profile') }}">个人中心</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('favorites') }}">我的收藏</a></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="{{ url_for('logout') }}">退出登录</a></li>
                             </ul>
