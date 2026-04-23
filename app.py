@@ -7,6 +7,7 @@ from extensions import db, bcrypt, login_manager, csrf
 from models import User, BusRoute, BusStop, RouteStop, SearchLog, Admin, UserRouteFavorite, UserStopFavorite, RealTimeBus
 from utils import TransferPlanner, RealTimeSimulator, calculate_distance
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError, OperationalError
+from sqlalchemy.orm import joinedload
 import logging
 import json
 
@@ -241,7 +242,9 @@ def create_app():
     @app.route('/bus-routes')
     def bus_routes():
         try:
-            routes = BusRoute.query.all()
+            routes = BusRoute.query.options(
+                joinedload(BusRoute.route_stops).joinedload(RouteStop.stop)
+            ).all()
             return render_template('bus_routes.html', routes=routes)
         except SQLAlchemyError as e:
             logger.error(f"查询线路失败: {str(e)}")
