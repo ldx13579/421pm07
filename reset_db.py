@@ -1,5 +1,4 @@
 import os
-import sqlite3
 from app import app, db, init_db
 
 db_path = 'bus_system.db'

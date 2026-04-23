@@ -20,6 +20,7 @@
                     <thead>
                         <tr>
                             <th>线路名称</th>
+                            <th>运营状态</th>
                             <th>起点站</th>
                             <th>终点站</th>
                             <th>首班车</th>
@@ -32,6 +33,24 @@
                         {% for route in routes %}
                         <tr>
                             <td><strong>{{ route.route_name }}</strong></td>
+                            <td>
+                                {% if route.status == 'normal' %}
+                                <span class="badge bg-success"><i class="bi bi-check-circle"></i> 正常</span>
+                                {% elif route.status == 'detour' %}
+                                <span class="badge bg-warning text-dark"><i class="bi bi-sign-turn-right"></i> 绕行</span>
+                                {% elif route.status == 'suspended' %}
+                                <span class="badge bg-danger"><i class="bi bi-x-circle"></i> 停运</span>
+                                {% elif route.status == 'peak' %}
+                                <span class="badge bg-info"><i class="bi bi-lightning"></i> 高峰</span>
+                                {% elif route.status == 'delayed' %}
+                                <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> 延误</span>
+                                {% else %}
+                                <span class="badge bg-secondary">未知</span>
+                                {% endif %}
+                                {% if route.status_message %}
+                                <i class="bi bi-info-circle text-primary" title="{{ route.status_message }}"></i>
+                                {% endif %}
+                            </td>
                             <td>{{ route.start_station }}</td>
                             <td>{{ route.end_station }}</td>
                             <td>{{ route.first_bus or '-' }}</td>

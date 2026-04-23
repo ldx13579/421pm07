@@ -380,6 +380,8 @@ def create_app():
             last_bus = request.form.get('last_bus')
             fare = request.form.get('fare')
             interval = request.form.get('interval')
+            status = request.form.get('status', 'normal')
+            status_message = request.form.get('status_message', '').strip()
             
             if not route_name or not start_station or not end_station:
                 flash('线路名称、起点站、终点站不能为空', 'danger')
@@ -393,7 +395,10 @@ def create_app():
                     first_bus=first_bus if first_bus else None,
                     last_bus=last_bus if last_bus else None,
                     fare=float(fare) if fare else None,
-                    interval=int(interval) if interval else None
+                    interval=int(interval) if interval else None,
+                    status=status,
+                    status_message=status_message if status_message else None,
+                    status_updated_at=datetime.now()
                 )
                 
                 if safe_db_add(route) and safe_db_commit():
@@ -426,6 +431,8 @@ def create_app():
             route_name = request.form.get('route_name', '').strip()
             start_station = request.form.get('start_station', '').strip()
             end_station = request.form.get('end_station', '').strip()
+            status = request.form.get('status', 'normal')
+            status_message = request.form.get('status_message', '').strip()
             
             if not route_name or not start_station or not end_station:
                 flash('线路名称、起点站、终点站不能为空', 'danger')
@@ -439,6 +446,9 @@ def create_app():
                 route.last_bus = request.form.get('last_bus') or None
                 route.fare = float(request.form.get('fare')) if request.form.get('fare') else None
                 route.interval = int(request.form.get('interval')) if request.form.get('interval') else None
+                route.status = status
+                route.status_message = status_message if status_message else None
+                route.status_updated_at = datetime.now()
                 
                 if safe_db_commit():
                     flash('线路更新成功', 'success')

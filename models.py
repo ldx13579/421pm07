@@ -27,6 +27,9 @@ class BusRoute(db.Model):
     avg_speed = db.Column(db.Float, default=25.0)
     total_distance = db.Column(db.Float)
     route_type = db.Column(db.String(20), default='bus')
+    status = db.Column(db.String(20), default='normal')
+    status_message = db.Column(db.String(200))
+    status_updated_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     route_stops = db.relationship('RouteStop', backref='route', lazy=True, cascade='all, delete-orphan')
     favorites = db.relationship('UserRouteFavorite', backref='route', lazy=True, cascade='all, delete-orphan')

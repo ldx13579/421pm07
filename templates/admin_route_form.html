@@ -68,6 +68,25 @@
                                placeholder="例如：10">
                     </div>
                     
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="status" class="form-label">运营状态</label>
+                            <select class="form-select" id="status" name="status">
+                                <option value="normal" {% if route and route.status == 'normal' %}selected{% endif %}>🟢 正常运营</option>
+                                <option value="detour" {% if route and route.status == 'detour' %}selected{% endif %}>🟡 临时绕行</option>
+                                <option value="suspended" {% if route and route.status == 'suspended' %}selected{% endif %}>🔴 临时停运</option>
+                                <option value="peak" {% if route and route.status == 'peak' %}selected{% endif %}>🔵 高峰期加车</option>
+                                <option value="delayed" {% if route and route.status == 'delayed' %}selected{% endif %}>🟠 延误</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="status_message" class="form-label">状态说明</label>
+                            <input type="text" class="form-control" id="status_message" name="status_message"
+                                   value="{{ route.status_message if route and route.status_message else '' }}"
+                                   placeholder="例如：道路施工，请绕行" maxlength="200">
+                        </div>
+                    </div>
+                    
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary btn-lg">
                             <i class="bi bi-save me-2"></i>{{ '保存修改' if route else '添加线路' }}

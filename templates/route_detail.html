@@ -16,11 +16,39 @@
 
 <div class="row">
     <div class="col-lg-6 mb-4">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h4 class="mb-0">{{ route.route_name }}</h4>
+        <div class="card {% if route.status != 'normal' %}border-warning{% endif %}">
+            <div class="card-header {% if route.status == 'normal' %}bg-primary{% elif route.status == 'suspended' %}bg-danger{% elif route.status == 'peak' %}bg-info{% else %}bg-warning{% endif %} text-white d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="mb-0 d-inline-block me-3">{{ route.route_name }}</h4>
+                    {% if route.status == 'normal' %}
+                    <span class="badge bg-light text-dark"><i class="bi bi-check-circle"></i> 正常运营</span>
+                    {% elif route.status == 'detour' %}
+                    <span class="badge bg-light text-dark"><i class="bi bi-sign-turn-right"></i> 临时绕行</span>
+                    {% elif route.status == 'suspended' %}
+                    <span class="badge bg-light text-dark"><i class="bi bi-x-circle"></i> 临时停运</span>
+                    {% elif route.status == 'peak' %}
+                    <span class="badge bg-light text-dark"><i class="bi bi-lightning"></i> 高峰期加车</span>
+                    {% elif route.status == 'delayed' %}
+                    <span class="badge bg-light text-dark"><i class="bi bi-exclamation-triangle"></i> 延误</span>
+                    {% endif %}
+                </div>
+                {% if current_user.is_authenticated %}
+                <button class="btn btn-sm {% if route.id in favorite_route_ids %}btn-danger{% else %}btn-outline-light{% endif %}" 
+                        onclick="toggleRouteFavorite({{ route.id }}, this)"
+                        title="{% if route.id in favorite_route_ids %}取消收藏{% else %}收藏线路{% endif %}">
+                    <i class="bi bi-heart{% if route.id in favorite_route_ids %}-fill{% endif %}"></i>
+                </button>
+                {% endif %}
             </div>
             <div class="card-body">
+                {% if route.status != 'normal' and route.status_message %}
+                <div class="alert {% if route.status == 'suspended' %}alert-danger{% elif route.status == 'peak' %}alert-info{% else %}alert-warning{% endif %}" role="alert">
+                    <i class="bi bi-info-circle me-2"></i><strong>运营提示：</strong>{{ route.status_message }}
+                    {% if route.status_updated_at %}
+                    <small class="text-muted ms-2">({{ route.status_updated_at.strftime('%Y-%m-%d %H:%M') }} 更新)</small>
+                    {% endif %}
+                </div>
+                {% endif %}
                 <table class="table table-borderless">
                     <tr>
                         <th style="width: 120px;">起点站</th>
@@ -47,6 +75,11 @@
                         <td>{{ route.interval or '未设置' }} 分钟</td>
                     </tr>
                 </table>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('real_time') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-clock me-2"></i>查看实时到站
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -56,18 +89,25 @@
             <div class="card-header bg-success text-white">
                 <h5 class="mb-0">途经站点</h5>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
                 {% if stops %}
-                    <div class="list-group">
+                    <div class="list-group list-group-flush">
                         {% for stop in stops %}
                             <div class="list-group-item d-flex align-items-center">
-                                <span class="badge bg-primary me-3">{{ loop.index }}</span>
-                                <div>
+                                <span class="badge bg-primary me-3 rounded-circle">{{ loop.index }}</span>
+                                <div class="flex-grow-1">
                                     <h6 class="mb-0">{{ stop.stop_name }}</h6>
-                                    {% if stop.description %}
-                                        <small class="text-muted">{{ stop.description }}</small>
+                                    {% if stop.location %}
+                                        <small class="text-muted"><i class="bi bi-geo-alt me-1"></i>{{ stop.location }}</small>
                                     {% endif %}
                                 </div>
+                                {% if current_user.is_authenticated %}
+                                <button class="btn btn-sm {% if stop.id in favorite_stop_ids %}btn-danger{% else %}btn-outline-secondary{% endif %} ms-2" 
+                                        onclick="toggleStopFavorite({{ stop.id }}, this)"
+                                        title="{% if stop.id in favorite_stop_ids %}取消收藏{% else %}收藏站点{% endif %}">
+                                    <i class="bi bi-bookmark{% if stop.id in favorite_stop_ids %}-fill{% endif %}"></i>
+                                </button>
+                                {% endif %}
                             </div>
                         {% endfor %}
                     </div>
@@ -78,4 +118,72 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if current_user.is_authenticated %}
+<script>
+async function toggleRouteFavorite(routeId, button) {
+    try {
+        const response = await fetch(`/api/favorites/route/${routeId}`, {
+            method: 'POST'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.action === 'added') {
+                button.classList.remove('btn-outline-light');
+                button.classList.add('btn-danger');
+                button.querySelector('i').classList.remove('bi-heart');
+                button.querySelector('i').classList.add('bi-heart-fill');
+                button.title = '取消收藏';
+            } else {
+                button.classList.remove('btn-danger');
+                button.classList.add('btn-outline-light');
+                button.querySelector('i').classList.remove('bi-heart-fill');
+                button.querySelector('i').classList.add('bi-heart');
+                button.title = '收藏线路';
+            }
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || '操作失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error toggling favorite:', error);
+        showToast('操作失败', 'danger');
+    }
+}
+
+async function toggleStopFavorite(stopId, button) {
+    try {
+        const response = await fetch(`/api/favorites/stop/${stopId}`, {
+            method: 'POST'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.action === 'added') {
+                button.classList.remove('btn-outline-secondary');
+                button.classList.add('btn-danger');
+                button.querySelector('i').classList.remove('bi-bookmark');
+                button.querySelector('i').classList.add('bi-bookmark-fill');
+                button.title = '取消收藏';
+            } else {
+                button.classList.remove('btn-danger');
+                button.classList.add('btn-outline-secondary');
+                button.querySelector('i').classList.remove('bi-bookmark-fill');
+                button.querySelector('i').classList.add('bi-bookmark');
+                button.title = '收藏站点';
+            }
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || '操作失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error toggling favorite:', error);
+        showToast('操作失败', 'danger');
+    }
+}
+</script>
+{% endif %}
 {% endblock %}

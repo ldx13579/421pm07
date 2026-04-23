@@ -14,9 +14,21 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         {% for route in routes %}
         <div class="col">
-            <div class="card h-100">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">{{ route.route_name }}</h5>
+            <div class="card h-100 {% if route.status != 'normal' %}border-warning{% endif %}">
+                <div class="card-header {% if route.status == 'normal' %}bg-primary{% elif route.status == 'suspended' %}bg-danger{% elif route.status == 'peak' %}bg-info{% else %}bg-warning{% endif %} text-white d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0 d-inline-block me-2">{{ route.route_name }}</h5>
+                        {% if route.status == 'normal' %}
+                        {% elif route.status == 'detour' %}
+                        <span class="badge bg-light text-dark"><i class="bi bi-sign-turn-right"></i> 绕行</span>
+                        {% elif route.status == 'suspended' %}
+                        <span class="badge bg-light text-dark"><i class="bi bi-x-circle"></i> 停运</span>
+                        {% elif route.status == 'peak' %}
+                        <span class="badge bg-light text-dark"><i class="bi bi-lightning"></i> 高峰</span>
+                        {% elif route.status == 'delayed' %}
+                        <span class="badge bg-light text-dark"><i class="bi bi-exclamation-triangle"></i> 延误</span>
+                        {% endif %}
+                    </div>
                     {% if current_user.is_authenticated %}
                     <button class="btn btn-sm {% if route.id in favorite_route_ids %}btn-danger{% else %}btn-outline-light{% endif %} favorite-btn" 
                             onclick="toggleRouteFavorite({{ route.id }}, this)"
@@ -26,6 +38,11 @@
                     {% endif %}
                 </div>
                 <div class="card-body">
+                    {% if route.status != 'normal' and route.status_message %}
+                    <div class="alert {% if route.status == 'suspended' %}alert-danger{% elif route.status == 'peak' %}alert-info{% else %}alert-warning{% endif %} py-2 px-3 mb-3" role="alert">
+                        <small><i class="bi bi-info-circle me-1"></i>{{ route.status_message }}</small>
+                    </div>
+                    {% endif %}
                     <p class="card-text">
                         <strong>起点站：</strong>{{ route.start_station }}<br>
                         <strong>终点站：</strong>{{ route.end_station }}<br>
@@ -39,8 +56,10 @@
                     <div class="d-flex gap-2">
                         <a href="{{ url_for('route_detail', route_id=route.id) }}" 
                            class="btn btn-primary flex-grow-1">查看详情</a>
-                        <a href="{{ url_for('real_time') }}?route={{ route.id }}" 
-                           class="btn btn-outline-info">实时</a>
+                        <a href="{{ url_for('real_time') }}" 
+                           class="btn btn-outline-info" title="查看实时到站">
+                            <i class="bi bi-clock"></i>
+                        </a>
                     </div>
                 </div>
             </div>
