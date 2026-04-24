@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}登录 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card">
+            <div class="card-header bg-primary text-white text-center py-3">
+                <h4 class="mb-0">用户登录</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" id="loginForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">用户名 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="username" name="username" 
+                               required minlength="3" maxlength="20"
+                               placeholder="请输入用户名（3-20个字符）">
+                        <div class="form-text text-muted">支持字母、数字、下划线和中文</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">密码 <span class="text-danger">*</span></label>
+                        <div class="input-group-password">
+                            <input type="password" class="form-control" id="password" name="password" 
+                                   required minlength="6" maxlength="50"
+                                   placeholder="请输入密码（至少6个字符）">
+                            <span class="password-toggle" data-target="password">
+                                <i class="bi bi-eye"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>登录
+                        </button>
+                    </div>
+                </form>
+                <hr>
+                <div class="text-center">
+                    <p class="mb-0">还没有账号？</p>
+                    <a href="{{ url_for('register') }}" class="text-primary">立即注册</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    
+    let isValid = true;
+    
+    const usernameError = validateUsername(username.value);
+    if (usernameError) {
+        showError(username, usernameError);
+        isValid = false;
+    }
+    
+    const passwordError = validatePassword(password.value);
+    if (passwordError) {
+        showError(password, passwordError);
+        isValid = false;
+    }
+    
+    if (isValid) {
+        this.submit();
+    }
+});
+</script>
+{% endblock %}

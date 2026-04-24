@@ -1,0 +1,138 @@
+{% extends "admin_base.html" %}
+
+{% block title %}{{ route.route_name }} 站点管理 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">{{ route.route_name }} - 站点管理</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('admin_routes') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>返回线路列表
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="bi bi-list-check me-2"></i>已添加的站点（按顺序排列）</h6>
+            </div>
+            <div class="card-body">
+                {% if route_stops %}
+                    <div class="list-group">
+                        {% for rs in route_stops %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge bg-primary me-2">{{ rs.order }}</span>
+                                    <strong>{{ rs.stop.stop_name }}</strong>
+                                    {% if rs.stop.location %}
+                                        <small class="text-muted ms-2">({{ rs.stop.location }})</small>
+                                    {% endif %}
+                                </div>
+                                <form action="{{ url_for('admin_remove_route_stop', route_id=route.id, stop_id=rs.stop.id) }}" 
+                                      method="POST" style="display: inline;">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" 
+                                            onclick="return confirm('确定要移除该站点吗？')">
+                                        <i class="bi bi-x"></i> 移除
+                                    </button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center py-3">
+                        <i class="bi bi-exclamation-circle me-2"></i>该线路尚未添加任何站点
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0"><i class="bi bi-plus-circle me-2"></i>添加新站点</h6>
+            </div>
+            <div class="card-body">
+                {% if available_stops %}
+                    <form action="{{ url_for('admin_add_route_stop', route_id=route.id) }}" method="POST" id="addStopForm">
+                        <div class="mb-3">
+                            <label for="stop_id" class="form-label">选择站点 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="stop_id" name="stop_id" required>
+                                <option value="">请选择站点...</option>
+                                {% for stop in available_stops %}
+                                    <option value="{{ stop.id }}">
+                                        {{ stop.stop_name }}{% if stop.location %} ({{ stop.location }}){% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="order" class="form-label">站点顺序</label>
+                            <input type="number" class="form-control" id="order" name="order" 
+                                   min="1" value="{{ route_stops|length + 1 }}">
+                            <div class="form-text text-muted">数字越小，站点越靠前</div>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-plus-lg me-2"></i>添加站点
+                            </button>
+                        </div>
+                    </form>
+                {% else %}
+                    <p class="text-muted text-center py-3">
+                        <i class="bi bi-exclamation-circle me-2"></i>没有可用的站点可添加
+                    </p>
+                    <div class="d-grid">
+                        <a href="{{ url_for('admin_add_stop') }}" class="btn btn-outline-primary">
+                            <i class="bi bi-plus-circle me-2"></i>去创建新站点
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>线路信息</h6>
+    </div>
+    <div class="card-body">
+        <p class="mb-1"><strong>线路名称：</strong>{{ route.route_name }}</p>
+        <p class="mb-1"><strong>起点站：</strong>{{ route.start_station }}</p>
+        <p class="mb-1"><strong>终点站：</strong>{{ route.end_station }}</p>
+        <p class="mb-1"><strong>运营时间：</strong>{{ route.first_bus or '未设置' }} - {{ route.last_bus or '未设置' }}</p>
+        <p class="mb-0"><strong>票价：</strong>{{ route.fare or '未设置' }} 元</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('addStopForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const stop_id = document.getElementById('stop_id');
+    const order = document.getElementById('order');
+    
+    let isValid = true;
+    
+    if (!stop_id.value || stop_id.value === '') {
+        showError(stop_id, '请选择站点');
+        isValid = false;
+    }
+    
+    const orderError = validateInteger(order.value, '站点顺序', true);
+    if (orderError) {
+        showError(order, orderError);
+        isValid = false;
+    }
+    
+    if (isValid) {
+        this.submit();
+    }
+});
+</script>
+{% endblock %}
