@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}线路查询 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="mb-0">线路查询</h2>
+        <p class="text-muted">搜索公交线路或站点信息</p>
+    </div>
+    <div class="col-auto">
+        <a href="{{ url_for('transfer') }}" class="btn btn-outline-info">
+            <i class="bi bi-arrow-left-right me-1"></i>换乘规划
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <ul class="nav nav-tabs card-header-tabs" id="searchTabs">
+                    <li class="nav-item">
+                        <a class="nav-link {% if not search_type or search_type == 'route' %}active{% endif %} text-white" 
+                           href="#" onclick="setSearchType('route')">
+                            <i class="bi bi-bus-front me-1"></i>按线路查询
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if search_type == 'stop' %}active{% endif %} text-white" 
+                           href="#" onclick="setSearchType('stop')">
+                            <i class="bi bi-geo-alt me-1"></i>按站点查询
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="searchForm">
+                    <input type="hidden" id="search_type" name="search_type" value="{{ search_type or 'route' }}">
+                    
+                    <div id="routeSearch" class="{% if search_type and search_type != 'route' %}d-none{% endif %}">
+                        <div class="mb-3">
+                            <label class="form-label">输入线路名称或关键词</label>
+                            <div class="row g-2">
+                                <div class="col-md-8">
+                                    <input type="text" class="form-control form-control-lg" name="query" 
+                                           placeholder="例如：1路、快轨3号线、火车站..." 
+                                           value="{{ query if search_type == 'route' else '' }}">
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                                        <i class="bi bi-search me-2"></i>查询线路
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-info py-2" role="alert">
+                            <small><i class="bi bi-info-circle me-1"></i>提示：可搜索线路名称、起点站、终点站或途经站点</small>
+                        </div>
+                    </div>
+                    
+                    <div id="stopSearch" class="{% if not search_type or search_type != 'stop' %}d-none{% endif %}">
+                        <div class="mb-3">
+                            <label class="form-label">输入站点名称</label>
+                            <div class="row g-2">
+                                <div class="col-md-8">
+                                    <input type="text" class="form-control form-control-lg" name="query" 
+                                           placeholder="例如：人民广场、火车站、市政府..."
+                                           value="{{ query if search_type == 'stop' else '' }}">
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                                        <i class="bi bi-search me-2"></i>查询经过线路
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-info py-2" role="alert">
+                            <small><i class="bi bi-info-circle me-1"></i>提示：输入站点名称，查询所有经过该站点的公交线路</small>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0"><i class="bi bi-lightbulb me-1"></i>快捷功能</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('bus_routes') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-list-ul me-2"></i>查看全部线路
+                    </a>
+                    <a href="{{ url_for('transfer') }}" class="btn btn-outline-success">
+                        <i class="bi bi-arrow-left-right me-2"></i>智能换乘规划
+                    </a>
+                    <a href="{{ url_for('real_time') }}" class="btn btn-outline-info">
+                        <i class="bi bi-clock me-2"></i>实时到站查询
+                    </a>
+                    <a href="{{ url_for('map_view') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-map me-2"></i>地图导航
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-warning text-white">
+                <h6 class="mb-0"><i class="bi bi-exclamation-triangle me-1"></i>运营状态说明</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-success me-2">正常</span>
+                    <small class="text-muted">线路正常运营中</small>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-warning text-dark me-2">绕行</span>
+                    <small class="text-muted">临时绕行，部分站点不停靠</small>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-danger me-2">停运</span>
+                    <small class="text-muted">临时停运，请注意选择其他线路</small>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span class="badge bg-info me-2">高峰</span>
+                    <small class="text-muted">高峰期加车，发车间隔缩短</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if results is not none %}
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-search me-2"></i>
+                {% if search_type == 'stop' %}
+                    经过"{{ query }}"的线路
+                {% else %}
+                    搜索"{{ query }}"的结果
+                {% endif %}
+                <small class="badge bg-light text-primary ms-2">{{ results|length }} 条</small>
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if results %}
+                <div class="row row-cols-1 row-cols-md-2 g-4">
+                    {% for route in results %}
+                    <div class="col">
+                        <div class="card h-100 {% if route.status != 'normal' %}border-warning{% endif %}">
+                            <div class="card-header {% if route.status == 'normal' %}bg-primary{% elif route.status == 'suspended' %}bg-danger{% elif route.status == 'peak' %}bg-info{% else %}bg-warning{% endif %} text-white d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-0 d-inline-block me-2">{{ route.route_name }}</h6>
+                                    {% if route.status == 'detour' %}
+                                    <span class="badge bg-light text-dark"><small>绕行</small></span>
+                                    {% elif route.status == 'suspended' %}
+                                    <span class="badge bg-light text-dark"><small>停运</small></span>
+                                    {% elif route.status == 'peak' %}
+                                    <span class="badge bg-light text-dark"><small>高峰</small></span>
+                                    {% endif %}
+                                </div>
+                                {% if current_user.is_authenticated %}
+                                <button class="btn btn-sm {% if route.id in favorite_route_ids %}btn-danger{% else %}btn-outline-light{% endif %}" 
+                                        onclick="toggleRouteFavorite({{ route.id }}, this)"
+                                        title="{% if route.id in favorite_route_ids %}取消收藏{% else %}收藏线路{% endif %}">
+                                    <i class="bi bi-heart{% if route.id in favorite_route_ids %}-fill{% endif %}"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                            <div class="card-body">
+                                {% if route.status != 'normal' and route.status_message %}
+                                <div class="alert {% if route.status == 'suspended' %}alert-danger{% elif route.status == 'peak' %}alert-info{% else %}alert-warning{% endif %} py-2 px-3 mb-2" role="alert">
+                                    <small><i class="bi bi-info-circle me-1"></i>{{ route.status_message }}</small>
+                                </div>
+                                {% endif %}
+                                
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between">
+                                        <div>
+                                            <i class="bi bi-circle-fill text-primary" style="font-size: 0.6rem;"></i>
+                                            <small class="ms-1"><strong>{{ route.start_station }}</strong></small>
+                                        </div>
+                                        <div class="text-end">
+                                            <small class="me-1"><strong>{{ route.end_station }}</strong></small>
+                                            <i class="bi bi-circle-fill text-success" style="font-size: 0.6rem;"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <p class="small text-muted mb-0">
+                                    <i class="bi bi-clock me-1"></i>{{ route.first_bus or '--' }} - {{ route.last_bus or '--' }}
+                                    &nbsp;|&nbsp;
+                                    <i class="bi bi-cash me-1"></i>{{ route.fare or '--' }} 元
+                                </p>
+                            </div>
+                            <div class="card-footer bg-white">
+                                <div class="d-flex gap-2">
+                                    <a href="{{ url_for('route_detail', route_id=route.id) }}" 
+                                       class="btn btn-primary flex-grow-1">
+                                        <i class="bi bi-eye me-1"></i>查看详情
+                                    </a>
+                                    <a href="{{ url_for('real_time') }}" 
+                                       class="btn btn-outline-info" title="实时到站">
+                                        <i class="bi bi-clock"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <span style="font-size: 60px;">🔍</span>
+                    <h5 class="mt-3">未找到相关线路</h5>
+                    <p class="text-muted">请尝试其他关键词，或前往<a href="{{ url_for('bus_routes') }}" class="text-primary">线路列表</a>查看全部线路</p>
+                    <div class="mt-3">
+                        <a href="{{ url_for('transfer') }}" class="btn btn-outline-info">
+                            <i class="bi bi-arrow-left-right me-1"></i>尝试换乘规划
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function setSearchType(type) {
+    document.getElementById('search_type').value = type;
+    
+    document.getElementById('routeSearch').classList.add('d-none');
+    document.getElementById('stopSearch').classList.add('d-none');
+    
+    document.getElementById(type + 'Search').classList.remove('d-none');
+    
+    document.querySelectorAll('#searchTabs .nav-link').forEach(link => {
+        link.classList.remove('active');
+    });
+    event.target.classList.add('active');
+}
+</script>
+{% if current_user.is_authenticated %}
+<script>
+async function toggleRouteFavorite(routeId, button) {
+    try {
+        const response = await fetch(`/api/favorites/route/${routeId}`, {
+            method: 'POST'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.action === 'added') {
+                button.classList.remove('btn-outline-light');
+                button.classList.add('btn-danger');
+                button.querySelector('i').classList.remove('bi-heart');
+                button.querySelector('i').classList.add('bi-heart-fill');
+                button.title = '取消收藏';
+            } else {
+                button.classList.remove('btn-danger');
+                button.classList.add('btn-outline-light');
+                button.querySelector('i').classList.remove('bi-heart-fill');
+                button.querySelector('i').classList.add('bi-heart');
+                button.title = '收藏线路';
+            }
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || '操作失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error toggling favorite:', error);
+        showToast('操作失败', 'danger');
+    }
+}
+</script>
+{% endif %}
+{% endblock %}

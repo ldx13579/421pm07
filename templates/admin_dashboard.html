@@ -1,0 +1,127 @@
+{% extends "admin_base.html" %}
+
+{% block title %}数据概览 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">数据概览</h1>
+</div>
+
+<div class="row">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            注册用户
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_users }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <span style="font-size: 30px;">👥</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            公交线路
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_routes }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <span style="font-size: 30px;">🚌</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            公交站点
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_stops }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <span style="font-size: 30px;">📍</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            搜索记录
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_searches }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <span style="font-size: 30px;">🔍</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h6 class="mb-0">最近搜索记录</h6>
+    </div>
+    <div class="card-body">
+        {% if recent_searches %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>用户</th>
+                            <th>搜索类型</th>
+                            <th>搜索内容</th>
+                            <th>搜索时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_searches %}
+                        <tr>
+                            <td>{{ log.user.username if log.user else '未登录' }}</td>
+                            <td>
+                                {% if log.search_type == 'route' %}
+                                    <span class="badge bg-primary">线路查询</span>
+                                {% elif log.search_type == 'stop' %}
+                                    <span class="badge bg-success">站点查询</span>
+                                {% elif log.search_type == 'transfer' %}
+                                    <span class="badge bg-info">换乘查询</span>
+                                {% else %}
+                                    {{ log.search_type }}
+                                {% endif %}
+                            </td>
+                            <td>{{ log.query }}</td>
+                            <td>{{ log.search_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted text-center py-3">暂无搜索记录</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
