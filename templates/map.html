@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+
+{% block title %}地图导航 - 城市公交系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="mb-0">地图导航</h2>
+        <p class="text-muted">查看公交线路走向、站点位置及附近公交</p>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary" onclick="locateUser()">
+            <i class="bi bi-geo-alt me-1"></i>我的位置
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0"><i class="bi bi-map me-2"></i>公交地图</h6>
+                    <div class="d-flex gap-2">
+                        <div class="form-check form-switch text-white">
+                            <input class="form-check-input" type="checkbox" id="showAllStops" checked onchange="toggleAllStops()">
+                            <label class="form-check-label" for="showAllStops">显示所有站点</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div id="map" style="height: 500px;"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0"><i class="bi bi-list-ul me-2"></i>线路选择</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" id="routeCheckboxes" style="max-height: 200px; overflow-y: auto;">
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>图例</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="me-2" style="width: 24px; height: 24px; background: #0d6efd; border-radius: 50%;"></div>
+                    <span class="small">公交站点</span>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                    <div class="me-2" style="width: 24px; height: 24px; background: #198754; border-radius: 50%;"></div>
+                    <span class="small">当前位置</span>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                    <div class="me-2" style="width: 40px; height: 4px; background: #0d6efd;"></div>
+                    <span class="small">公交线路</span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="me-2" style="width: 40px; height: 4px; background: #dc3545;"></div>
+                    <span class="small">其他线路</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3" id="nearbyRoutesCard" style="display: none;">
+            <div class="card-header bg-warning text-white">
+                <h6 class="mb-0"><i class="bi bi-geo-alt me-2"></i>附近线路</h6>
+            </div>
+            <div class="card-body p-0" id="nearbyRoutesList">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="stopModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="stopModalTitle">站点详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="stopModalBody">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+let map;
+let allStops = [];
+let routesData = [];
+let stopsData = [];
+let routePolylines = {};
+let stopMarkers = {};
+let userMarker = null;
+let showAllStopsVisible = true;
+
+document.addEventListener('DOMContentLoaded', function() {
+    routesData = {{ routes_data|safe }};
+    stopsData = {{ stops_data|safe }};
+    
+    initMap();
+    renderRouteCheckboxes();
+    showAllRoutes();
+});
+
+function initMap() {
+    const centerLat = 39.91;
+    const centerLng = 116.42;
+    
+    map = L.map('map').setView([centerLat, centerLng], 13);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    
+    stopsData.forEach(stop => {
+        if (stop.lat && stop.lng) {
+            const marker = L.marker([stop.lat, stop.lng], {
+                title: stop.name
+            }).addTo(map);
+            
+            marker.bindPopup(`
+                <div class="p-2">
+                    <h6 class="mb-1"><i class="bi bi-geo-alt text-primary"></i> ${stop.name}</h6>
+                    ${stop.location ? `<p class="small text-muted mb-1"><i class="bi bi-geo-fill"></i> ${stop.location}</p>` : ''}
+                    ${stop.routes && stop.routes.length > 0 ? `
+                        <p class="small mb-0">
+                            <i class="bi bi-bus-front text-success"></i> 途经: ${stop.routes.join(', ')}
+                        </p>
+                    ` : ''}
+                    <div class="mt-2">
+                        <button class="btn btn-sm btn-outline-primary" onclick="showStopDetail(${JSON.stringify(stop).replace(/"/g, '&quot;')})">
+                            查看详情
+                        </button>
+                    </div>
+                </div>
+            `);
+            
+            stopMarkers[stop.id] = marker;
+        }
+    });
+}
+
+function renderRouteCheckboxes() {
+    const container = document.getElementById('routeCheckboxes');
+    container.innerHTML = '';
+    
+    const colors = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#0dcaf0', '#6f42c1', '#fd7e14'];
+    
+    routesData.forEach((route, index) => {
+        const color = colors[index % colors.length];
+        
+        const item = document.createElement('div');
+        item.className = 'list-group-item list-group-item-action';
+        item.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <input class="form-check-input me-2 route-checkbox" type="checkbox" 
+                           id="route-${route.id}" data-route-id="${route.id}" data-color="${color}"
+                           checked onchange="toggleRoute(${route.id}, '${color}')">
+                    <label class="form-check-label" for="route-${route.id}">
+                        <strong>${route.name}</strong>
+                        <small class="text-muted d-block">${route.start} → ${route.end}</small>
+                    </label>
+                </div>
+                <div class="ms-2" style="width: 20px; height: 4px; background: ${color};"></div>
+            </div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function toggleRoute(routeId, color) {
+    const checkbox = document.getElementById(`route-${routeId}`);
+    const isChecked = checkbox.checked;
+    
+    if (isChecked) {
+        drawRoute(routeId, color);
+    } else {
+        removeRoute(routeId);
+    }
+}
+
+function drawRoute(routeId, color) {
+    const route = routesData.find(r => r.id === routeId);
+    if (!route || !route.stops || route.stops.length < 2) return;
+    
+    const coords = [];
+    route.stops.forEach(stop => {
+        if (stop.lat && stop.lng) {
+            coords.push([stop.lat, stop.lng]);
+        }
+    });
+    
+    if (coords.length < 2) return;
+    
+    const polyline = L.polyline(coords, {
+        color: color,
+        weight: 5,
+        opacity: 0.8
+    }).addTo(map);
+    
+    polyline.bindTooltip(route.name, { permanent: false, direction: 'top' });
+    
+    routePolylines[routeId] = polyline;
+    
+    if (!showAllStopsVisible) {
+        route.stops.forEach(stop => {
+            if (stopMarkers[stop.id]) {
+                stopMarkers[stop.id].addTo(map);
+            }
+        });
+    }
+}
+
+function removeRoute(routeId) {
+    if (routePolylines[routeId]) {
+        map.removeLayer(routePolylines[routeId]);
+        delete routePolylines[routeId];
+    }
+    
+    if (!showAllStopsVisible) {
+        const route = routesData.find(r => r.id === routeId);
+        if (route) {
+            route.stops.forEach(stop => {
+                let isVisible = false;
+                Object.keys(routePolylines).forEach(rid => {
+                    const r = routesData.find(r => r.id == rid);
+                    if (r && r.stops.some(s => s.id === stop.id)) {
+                        isVisible = true;
+                    }
+                });
+                if (!isVisible && stopMarkers[stop.id]) {
+                    map.removeLayer(stopMarkers[stop.id]);
+                }
+            });
+        }
+    }
+}
+
+function showAllRoutes() {
+    routesData.forEach((route, index) => {
+        const colors = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#0dcaf0', '#6f42c1', '#fd7e14'];
+        drawRoute(route.id, colors[index % colors.length]);
+    });
+}
+
+function toggleAllStops() {
+    showAllStopsVisible = document.getElementById('showAllStops').checked;
+    
+    if (showAllStopsVisible) {
+        Object.values(stopMarkers).forEach(marker => {
+            if (!map.hasLayer(marker)) {
+                marker.addTo(map);
+            }
+        });
+    } else {
+        Object.values(stopMarkers).forEach(marker => {
+            map.removeLayer(marker);
+        });
+        
+        Object.keys(routePolylines).forEach(routeId => {
+            const route = routesData.find(r => r.id == routeId);
+            if (route) {
+                route.stops.forEach(stop => {
+                    if (stopMarkers[stop.id]) {
+                        stopMarkers[stop.id].addTo(map);
+                    }
+                });
+            }
+        });
+    }
+}
+
+function locateUser() {
+    if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                
+                if (userMarker) {
+                    map.removeLayer(userMarker);
+                }
+                
+                userMarker = L.marker([lat, lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="background: #198754; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(25,135,84,0.5);"></div>`,
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    })
+                }).addTo(map);
+                
+                L.circle([lat, lng], {
+                    color: '#198754',
+                    fillColor: '#198754',
+                    fillOpacity: 0.1,
+                    radius: 500
+                }).addTo(map);
+                
+                map.setView([lat, lng], 14);
+                
+                loadNearbyRoutes(lat, lng);
+            },
+            function(error) {
+                showToast('无法获取您的位置: ' + error.message, 'warning');
+            }
+        );
+    } else {
+        showToast('您的浏览器不支持地理定位', 'warning');
+    }
+}
+
+async function loadNearbyRoutes(lat, lng) {
+    try {
+        const response = await fetch(`/api/routes/nearby?lat=${lat}&lng=${lng}&radius=2.0`);
+        const data = await response.json();
+        
+        if (data.success && data.data.length > 0) {
+            document.getElementById('nearbyRoutesCard').style.display = 'block';
+            const list = document.getElementById('nearbyRoutesList');
+            list.innerHTML = '';
+            
+            data.data.forEach(route => {
+                const item = document.createElement('a');
+                item.href = `/bus-route/${route.id}`;
+                item.className = 'list-group-item list-group-item-action';
+                item.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-1">${route.name}</h6>
+                            <small class="text-muted">${route.start} → ${route.end}</small>
+                        </div>
+                        <div class="text-end">
+                            <small class="text-primary fw-bold">${route.distance} km</small>
+                            <small class="text-muted d-block">最近: ${route.nearest_stop}</small>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        } else {
+            document.getElementById('nearbyRoutesCard').style.display = 'none';
+        }
+    } catch (error) {
+        console.error('Error loading nearby routes:', error);
+    }
+}
+
+function showStopDetail(stop) {
+    const stopData = typeof stop === 'string' ? JSON.parse(stop) : stop;
+    
+    const modalTitle = document.getElementById('stopModalTitle');
+    const modalBody = document.getElementById('stopModalBody');
+    
+    modalTitle.textContent = stopData.name;
+    
+    let html = `
+        <div class="mb-3">
+            <h6 class="text-muted mb-2">基本信息</h6>
+            <p class="mb-1"><i class="bi bi-geo-alt me-2"></i><strong>站点名称:</strong> ${stopData.name}</p>
+            ${stopData.location ? `<p class="mb-1"><i class="bi bi-geo-fill me-2"></i><strong>位置:</strong> ${stopData.location}</p>` : ''}
+            ${stopData.lat && stopData.lng ? `<p class="mb-1"><i class="bi bi-map me-2"></i><strong>坐标:</strong> ${stopData.lat}, ${stopData.lng}</p>` : ''}
+        </div>
+    `;
+    
+    if (stopData.routes && stopData.routes.length > 0) {
+        html += `
+            <div>
+                <h6 class="text-muted mb-2"><i class="bi bi-bus-front me-1"></i>途经线路</h6>
+                <div class="d-flex flex-wrap gap-2">
+                    ${stopData.routes.map(routeName => `
+                        <span class="badge bg-primary">${routeName}</span>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+    
+    html += `
+        <div class="mt-4 d-flex justify-content-between">
+            <button class="btn btn-outline-primary" onclick="focusOnStop(${stopData.lat}, ${stopData.lng})">
+                <i class="bi bi-zoom-in me-1"></i>在地图中查看
+            </button>
+            {% if current_user.is_authenticated %}
+            <button class="btn btn-outline-danger" onclick="toggleStopFavorite(${stopData.id})">
+                <i class="bi bi-heart me-1"></i>收藏站点
+            </button>
+            {% endif %}
+        </div>
+    `;
+    
+    modalBody.innerHTML = html;
+    
+    const modal = new bootstrap.Modal(document.getElementById('stopModal'));
+    modal.show();
+}
+
+function focusOnStop(lat, lng) {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('stopModal'));
+    modal.hide();
+    
+    map.setView([lat, lng], 15);
+}
+
+async function toggleStopFavorite(stopId) {
+    try {
+        const response = await fetch(`/api/favorites/stop/${stopId}`, {
+            method: 'POST'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || '操作失败', 'danger');
+        }
+    } catch (error) {
+        console.error('Error toggling favorite:', error);
+        showToast('操作失败', 'danger');
+    }
+}
+
+function showToast(message, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-white bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    container.appendChild(toast);
+    const bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 3000 });
+    bsToast.show();
+    toast.addEventListener('hidden.bs.toast', () => toast.remove());
+}
+</script>
+{% endblock %}
